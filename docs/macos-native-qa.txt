@@ -1,0 +1,71 @@
+天灾幸存者 · macOS 验收工具
+
+需要 Python 3.9 或更新版本和已解压的 macOS 试玩包，不用安装 Godot，也不需要项目源码。
+将本工具解压到独立目录，在终端进入工具目录；用实际路径与版本替换下面的示例。
+验收检查器为每次启动分配独立临时用户目录，不读取玩家的默认存档或音量配置。
+复制随包 ACCEPTANCE-zh-CN.md 记录手动观察结果；无界面报告只作附件。
+
+一、只检查发布文件（默认）
+
+  python3 -B check_native_macos.py --app "/path/to/TempestSurvivors.app" --version "<当前试玩版本>"
+
+只读核对 Info.plist 和随包 PCK 的内嵌版本、校验本地签名并计算 SHA-256。
+不修改安装、不创建报告目录、不启动游戏。
+标准输出中的 scope 为 release_files_only，native_run_checked 为 false。本地签名校验不等于 Apple 公证。
+
+二、无界面检查跨版本存档
+
+  python3 -B check_native_macos.py --verify-upgrade-only --app "/path/to/TempestSurvivors.app" --version "<当前试玩版本>" --previous-app "/old/path/TempestSurvivors.app" --previous-version "<旧版试玩版本>" --output "./upgrade-result"
+
+新旧 .app 分开解压，两个应用的版本与签名均须通过检查。报告目录应不存在，且在两个 .app 之外。
+旧版创建隔离测试档，新版读取并更新，之后由独立的新进程复读。核对角色、粉尘、击杀、落雷和每日记录，
+以及主备档是否一致。三个进程均使用无界面模式和 Dummy 音频，不读取或修改玩家存档。
+报告范围为 profile_upgrade_only，不含图形、截图或原生音频结论，不验证 Steam 更新。
+
+三、仅在手动图形验收时打开窗口
+
+  python3 -B check_native_macos.py --launch --app "/path/to/TempestSurvivors.app" --version "<当前试玩版本>" --output "./native-result"
+
+检查器只有在指定 --launch 后才打开游戏窗口并使用 CoreAudio。请在本机桌面运行，确认显示设置允许实际输出
+1920×1080 和 960×540。使用独立测试档，两个窗口依次运行，分别正常退出和从暂停状态退出。
+新目录内保存 results.json、启动日志、normal.png 和 paused.png；两张截图均是战斗画面。
+检查器验证实际尺寸、整数缩放、最近邻采样和图形、输入、音频、退出记录。请人工确认平滑中文清楚且未裁切，
+测试实物手柄和实际音频听感，并另按人工平衡试玩流程记录实战帧时间。工具不启动 Steam。
+
+四、满载战斗与区块压测
+
+解压同版本试玩包和本工具，在终端进入工具目录，设置实际应用路径：
+
+  app="/path/to/TempestSurvivors.app"
+  exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+  bin="$app/Contents/MacOS/$exe"
+  pack="$app/Contents/Resources/$exe.pck"
+  scratch=$(mktemp -d)
+  mkdir "$scratch/data"
+  qa_godot() {
+    HOME="$scratch/data" XDG_DATA_HOME="$scratch/data" XDG_CONFIG_HOME="$scratch/data" XDG_CACHE_HOME="$scratch/data" "$bin" "$@"
+  }
+
+从同一个终端会话使用 qa_godot。它把游戏的用户目录指向临时目录，不继承玩家的存档和音量设置。
+先用北境冰墙场景进行无界面检查，不打开窗口或绘制：
+
+  qa_godot --headless --audio-driver Dummy --path "$scratch" --fixed-fps 60 --main-pack "$pack" --script "$PWD/combat_benchmark.gd" -- --cpu-only --tornado --flood --frontier=frost --snow-wall=active > "$scratch/cpu-frost-wall.log" 2>&1
+
+仅在手动图形验收时运行以下命令。它依次打开两个满载战斗窗口，使用 Dummy 音频，
+各自完成后自动关闭。不需要 Godot 编辑器或 Steam，也不读取玩家进度：
+
+  for size in 960x540 1920x1080; do
+    qa_godot --audio-driver Dummy --path "$scratch" --resolution "$size" --main-pack "$pack" --script "$PWD/combat_benchmark.gd" -- --tornado --flood --frontier=frost --snow-wall=active > "$scratch/combat-frost-wall-$size.log" 2>&1 || break
+  done
+
+在日志中核对 BENCH_ENV 的实际窗口尺寸、480×270 战场缓冲、RENDER 的 300 个绘制帧、
+STAGES 的 sustained=true，以及 ICE_WALL、TORNADO_LOAD、FLOOD_LOAD 和
+FRONTIER_COMBAT 负载记录。用 PACING 和 PERF 比较超出 16.67 ms 的帧数与帧时间；
+脚本正常退出不等于达到 60 FPS。CPU 日志不会产生实际帧时间。
+同一负载的无冰墙对照可用 --snow-wall=control，须另存日志。保留 "$scratch" 内相关日志；
+图形压测不代替中文目视、实际音频和实体手柄验收。
+
+如需单独检查区块，可用以下无界面命令。前者不跑战斗，后者检查远端薄冰和掉落：
+
+  qa_godot --headless --audio-driver Dummy --path "$scratch" --fixed-fps 60 --main-pack "$pack" --script "$PWD/frontier_stream_benchmark.gd" -- --cpu-only --battle-view > "$scratch/frontier-cpu.log" 2>&1
+  qa_godot --headless --audio-driver Dummy --path "$scratch" --fixed-fps 60 --main-pack "$pack" --script "$PWD/frontier_state_benchmark.gd" > "$scratch/frontier-state.log" 2>&1

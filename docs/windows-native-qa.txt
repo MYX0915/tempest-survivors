@@ -1,0 +1,114 @@
+天灾幸存者 · Windows x64 原生验收
+
+文件校验与原生验收均需要 Python 3.9 或更新版本，不需要安装 Godot。
+复制随包 ACCEPTANCE-zh-CN.md 记录手动观察结果；无界面报告只作附件。
+
+只校验发布文件，不打开游戏：
+
+  py -3 check_native_windows.py --verify-files-only --install-dir "C:\Games\TempestSurvivors-windows-x64" --version "<当前试玩版本>" --manifest "C:\TempestQA\manifest.json"
+
+可在 Windows 或 macOS 执行；macOS 将 py -3 换为 python3，并使用对应路径。
+使用发布方提供的原始 SteamPipe 清单。工具核对八个发布文件的 SHA-256 与 PCK 内嵌版本。
+结果为标准输出的 JSON，不创建报告目录或修改安装。
+scope 为 release_files_only，native_run_checked 为 false；不验证实机启动、图形、音频或存档。
+
+实机验收须在原生 Windows x64 设备上运行。
+解压游戏试玩包和本验收工具到独立目录；如验收 Steam 私有分支，可直接指向已安装的游戏目录。
+启动前关闭正在运行的游戏，并确保已经连接并启用默认音频设备。
+
+仅在手动图形验收时，在命令提示符或 PowerShell 进入本验收工具目录，运行：
+
+  py -3 check_native_windows.py --launch --install-dir "C:\Games\TempestSurvivors-windows-x64" --version "<当前试玩版本>" --output "C:\TempestQA\native-results"
+
+用实际安装目录和游戏版本替换示例；输出目录应不存在，也不要放在 Steam 安装目录内。
+未明确传入 --launch 时不会打开游戏；--launch 与 --verify-files-only 互斥。
+游戏分别用 1920×1080 和 960×540 启动，截取战斗画面后分别正常退出和从暂停状态退出。
+在本机桌面运行，确保显示器和窗口设置允许创建这两个尺寸。退出码 0 表示自动检查通过。
+
+输出 results.json 和两次启动日志，包含版本、平台、游戏主程序及 PCK 的 SHA-256、
+图形启动、模拟移动、存档备份恢复、音频混音与正常/暂停关闭的检查结果。
+normal.png 和 paused.png 是这两次运行的战斗画面。自动检查核对输出尺寸、整数倍率和战场
+像素采样，并校验截图的 PNG 数据块、校验码及解压后的图像行数。只有正确的文件头和尺寸不能通过。
+请打开两张截图人工确认中文清晰、无裁切。
+验收检查器为每次启动分配独立临时用户目录，不读取玩家的默认存档或音量配置，也不登录或上传 Steam。
+
+Steam 私有分支安装内容核验：
+
+在验收命令中增加 --manifest "C:\TempestQA\manifest.json"，使用本批次发布方提供的原始
+SteamPipe 清单。工具在启动前核对版本、启动文件及八个发布文件的 SHA-256；缺项或不符时
+不启动游戏。结束后再次校验；发生更新或文件变化时保留日志，但验收报告判为失败。
+报告的 release_manifest 节记录清单和安装文件的哈希。不校验 Steam 客户端附加文件，
+也不代替从 Steam 私有分支实际启动和更新的检查。
+
+跨版本存档自动验收：
+
+保留上一通过验收的 Windows x64 构建，放在与当前游戏不同的目录。
+只检查存档、不打开游戏窗口时，使用：
+
+  py -3 check_native_windows.py --verify-upgrade-only --install-dir "C:\Games\TempestSurvivors-windows-x64" --version 0.2.249 --previous-install-dir "C:\Games\TempestSurvivors-previous" --previous-version 0.2.248 --output "C:\TempestQA\upgrade-0.2.249"
+
+替换实际版本和目录。新旧 PCK 的内嵌版本均须匹配指定版本，否则不创建报告或启动游戏。
+三个独立进程全部使用无界面和 Dummy 音频：旧版写测试档、新版读取并更新、新版重启复读。
+报告范围为 profile_upgrade_only，无图形、截图或原生音频结论。可附加 --manifest 校验当前安装内容。
+若还要做图形验收，用 --launch 代替 --verify-upgrade-only，保留两个旧版参数并指定新的输出目录。
+测试档只存在于临时目录。报告的 profile_upgrade 节记录三步是否通过、
+旧版 EXE 和 PCK 的 SHA-256，并保留三步日志。任何一步失败，整个命令返回非零。
+该项只验证指定版本之间的本地读写，不代替 Steam 客户端更新。
+
+960×540 与 1920×1080 战斗与区块压测（仅手动）：
+
+在 PowerShell 进入本验收工具目录。设置实际游戏安装目录，关闭其他游戏窗口。
+每次启动都由 headless_env.py 为游戏进程分配独立的临时用户目录，退出后清理。
+不会使用玩家的正式存档和音量设置。只保留通过 --log-file 指定的日志。
+--launch 才打开窗口；后面的无界面命令使用 --headless，不打开窗口。
+
+  $game = 'C:\Games\TempestSurvivors-windows-x64'
+  $map = 'woods'
+  foreach ($size in '960x540', '1920x1080') {
+    py -3 -B "$PWD\headless_env.py" --launch "$game\TempestSurvivors.exe" --main-pack "$game\TempestSurvivors.pck" --script "$PWD\combat_benchmark.gd" --audio-driver Dummy --resolution $size --log-file "$PWD\combat-$map-$size.log" -- --tornado --flood "--frontier=$map"
+    if ($LASTEXITCODE -ne 0) { break }
+  }
+
+窗口自行关闭后，再将 $map 分别设为 'wastes'、'frost'、'king' 重跑。
+提交按地图和实际输出尺寸分开的 combat-*.log，保留 BENCH_ENV、FRONTIER_COMBAT、
+PACING、PERF、RENDER 和 STAGES 行。有效样本须显示 500 名在场且入镜的敌人、200 发弹幕、
+2,000 个粒子、20 次跨界、60 个新加载区块、300 帧实际绘制与 sustained=true。
+P95 与超预算帧是实测结果，退出码 0 不等于帧率达标。Dummy 音频不用于音频验收。
+冰墙对照时用 'frost' 分别附加 --snow-wall=control 和 --snow-wall=active，
+各用独立日志，额外保留 ICE_WALL 行。两组均保持 500 名敌人（含北境雪女）；
+对照组无有效冰墙采样，冰墙组 240 帧均有有效冰墙且启用移动范围检查
+（guarded_samples）。可能接触墙体的移动仍由物理引擎处理。
+下方无界面命令也接受这两个参数。
+如需单独测量跨区块渲染，可换成 frontier_stream_benchmark.gd，将 “--” 后的参数改为
+--battle-view；该脚本依次覆盖四图，不包含战斗。
+
+仅测 CPU 时，使用同一个脚本及负载，但以无界面模式运行：
+
+  py -3 -B "$PWD\headless_env.py" --headless "$game\TempestSurvivors.exe" --audio-driver Dummy --fixed-fps 60 --main-pack "$game\TempestSurvivors.pck" --script "$PWD\combat_benchmark.gd" --log-file "$PWD\cpu-$map.log" -- --cpu-only --tornado --flood "--frontier=$map"
+
+保留 CPU_ENV、CPU_FRONTIER、CPU_PERF、TORNADO_LOAD、FLOOD_LOAD 和 STAGES 行。
+龙卷须在 240 个采样帧持续生效且至少一帧吸附；两股洪水须在每帧有水面且每帧至少有一名敌人涉水。
+该模式不绘制或截图；
+CPU 耗时和视锥内数量不代替 1080p 图形压测，也不能作为整帧帧率。
+
+单独验收四图的区块卸载和 CPU 耗时（不弹窗，不包含战斗）：
+
+  py -3 -B "$PWD\headless_env.py" --headless "$game\TempestSurvivors.exe" --audio-driver Dummy --fixed-fps 60 --main-pack "$game\TempestSurvivors.pck" --script "$PWD\frontier_stream_benchmark.gd" --log-file "$PWD\frontier-cpu.log" -- --cpu-only --battle-view
+
+保留四行 FRONTIER_CPU；每张图应显示 crossings=96、chunks_retired=384、peak_loaded=9。
+省略 --battle-view 可单独测地形，耗时不含任何渲染。
+长测可在末尾追加 --crossings=4096；每张图应卸载 16,384 个区块并保留峰值 9 个，
+同时记录 FRONTIER_CHECKPOINT，便于对照跨区块时的节点数或宿主内存。
+
+单独验收远端薄冰、经验和金币的局内状态（使用隔离进度）：
+
+  py -3 -B "$PWD\headless_env.py" --headless "$game\TempestSurvivors.exe" --audio-driver Dummy --fixed-fps 60 --main-pack "$game\TempestSurvivors.pck" --script "$PWD\frontier_state_benchmark.gd" --log-file "$PWD\frontier-state.log"
+
+保留 FRONTIER_STATE 与 PASS 行。应回访 512 个原坐标，每次仍是破裂冰面；
+最终取回 4,426 经验及 5,328 金币，loaded=9、pooled=320，两份掉落暂存均已排空。
+
+自动检查不替代以下人工验收：
+- 从 Steam 客户端启动和更新私有分支，确认更新后可读取测试进度。
+- 用实际键盘和手柄试玩；在 1080p 和较小窗口核对像素画面和中文清晰度。
+- 用扬声器或耳机确认音量、静音、音乐及预警可听。
+- 完成四图人工试玩，记录后段帧时间、难度与经济。

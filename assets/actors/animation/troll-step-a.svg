@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" shape-rendering="crispEdges">
+<path fill="#2a2a23" d="M4 27h40v8h-6v6H27v-5h-4v11H9v-7H4Z"/>
+<path fill="#68724a" d="M7 28h34v5h-6v5h-8v-7h-6v10H11v-6H7Z"/>
+<defs><clipPath id="torso"><rect width="48" height="28"/></clipPath></defs>
+<g clip-path="url(#torso)">
+<path fill="#2a2a23" d="M14 4h20v5h6v9h5v19h-6v8H26v-8h-4v8H9v-8H3V18h5V9h6z"/>
+<path fill="#68724a" d="M14 8h20v7h5v8h4v10h-6v7h-8v-9H19v9h-8v-7H5V23h4v-8h5z"/>
+<path fill="#9c9e68" d="M13 15h22v12h-5v4H18v-4h-5zm-6 8h5v7H7zm29 0h5v7h-5z"/>
+<path fill="#e6d699" d="M15 20h6v3h-6zm12 0h6v3h-6zm-9 7h3v4h-3zm9 0h3v4h-3z"/>
+<path fill="#473837" d="M20 25h8v3h-8z"/>
+</g>
+</svg>

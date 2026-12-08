@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="36" viewBox="0 0 32 36" shape-rendering="crispEdges">
+<path fill="#1d202b" d="M8 25h16v2h4v9h-9v-4h-6v1H5v-5h3Z"/>
+<path fill="#887450" d="M9 25h14v3h3v5h-7v-4h-4v2H7v-2h2Z"/>
+<path fill="#dfb46f" d="M10 27h3v3h-3ZM19 29h4v3h-4Z"/>
+<path fill="#272333" d="M8 31h4v1H8ZM21 33h5v2h-5Z"/>
+<defs><clipPath id="torso"><rect width="32" height="26"/></clipPath></defs>
+<g clip-path="url(#torso)">
+<path fill="#1d202b" d="M9 5h4V1h7v4h5v5h3v9h-4v5h6v10h-6v2H6v-4H2v-9h6v-5H5V9h4z"/>
+<path fill="#665640" d="M10 9h4V5h6v4h4v4h2v5H7v-5h3z"/>
+<path fill="#dfb46f" d="M13 10h8v3h3v3H9v-3h4z"/>
+<path fill="#e9ede9" d="M10 18h12v6h-2v2h-8v-2h-2z"/>
+<path fill="#272333" d="M12 19h2v2h-2zm7 0h2v2h-2z"/>
+<path fill="#887450" d="M8 25h16v5h3v3h-8v-2h-5v3H7v-3H5v-4h3z"/>
+<path fill="#dfb46f" d="M10 26h4v4h-4zm8 1h4v4h-4z"/>
+<path fill="#fff0ad" d="M26 15h3v4h-3zM15 26h3v3h-3z"/>
+</g>
+</svg>
